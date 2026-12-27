@@ -53,6 +53,15 @@ function PacketMedia({ packet, detailed = false }: { packet: Packet; detailed?: 
   return <MediaImage file={type.images[0]} label={labels[packet.kind]} className={`w-full object-cover ${detailed ? 'h-48 rounded-lg' : 'h-28'}`} />
 }
 
+export function SkydiveIcon({ size = 24 }: { size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 32 32" className="shrink-0">
+    <rect width="32" height="32" rx="9" fill="#2146b5" />
+    <path d="M5.5 14.4c2-5.5 8.8-9 15.2-8.1 3.2.4 5.3 1.8 6.5 4l-6.6 3.6-3.5-1-3.5 3-8.1-1.5Z" fill="white" />
+    <path d="m9.7 16.6 6.5 3.1 7.7-6" fill="none" stroke="#c8dbff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="15.1" cy="23.2" r="2.6" fill="white" />
+  </svg>
+}
+
 function DotArtwork() {
   const nodes = [[199, 42], [335, 36], [377, 116], [259, 145], [459, 65], [497, 140]]
   return <svg aria-hidden="true" viewBox="0 0 560 187" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[75%] opacity-30 lg:w-[55%] lg:opacity-100" preserveAspectRatio="xMaxYMid slice">
@@ -116,7 +125,7 @@ export default function DotBot({ packets, onCompose, onOpen, outVersion }: { pac
     <section className="relative isolate overflow-hidden rounded-[22px] border border-[#d7e3fb] bg-[linear-gradient(110deg,#f5f8ff,#e8efff)] px-5 py-6 text-[#14264b] sm:px-7 sm:py-7">
       <DotArtwork />
       <div className="relative">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[#c0d1f2] bg-white px-3 py-1 text-xs font-bold tracking-[.13em] text-[#294d9d]"><span className="size-2 rounded-full bg-[#315cbd]" />DOT-BOT</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-[#c0d1f2] bg-white py-1 pr-3 pl-1 text-xs font-bold tracking-[.13em] text-[#294d9d]"><SkydiveIcon size={25} />DOT-BOT</span>
         <h1 className="mt-3 text-[clamp(1.75rem,4vw,2.65rem)] leading-tight font-bold tracking-tight">智能体信息交换</h1>
         <p className="mt-2 max-w-[30ch] text-sm leading-6 text-[#415579] sm:max-w-none">一条消息，一张卡片。只交换当下需要的信息。</p>
         <button type="button" onClick={onCompose} className={`${dotButton} mt-4`}><span aria-hidden="true" className="text-lg leading-none">+</span>新建交换</button>

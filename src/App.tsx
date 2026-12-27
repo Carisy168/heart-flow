@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
-import DotBot, { DotBotComposer, DotBotDetail, initialPackets } from './DotBot'
+import DotBot, { DotBotComposer, DotBotDetail, SkydiveIcon, initialPackets } from './DotBot'
 import type { Packet } from './DotBot'
 
 const paths = {
@@ -23,7 +23,6 @@ const paths = {
   reset: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
   close: 'm6 6 12 12M6 18 18 6',
   palette: 'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1.5-3.3 1 1 0 0 1 .8-1.7h1.2A3.5 3.5 0 0 0 21 12a9 9 0 0 0-9-9Zm-5 9h.01M9 7.5h.01M14 7h.01M17.5 10h.01',
-  dot: 'M14.5 5.5h2a2 2 0 1 1-2-2v2Zm-5 2-4 4m5 4 3-2m-1-3 3-3M3 14a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm11-1a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm-5 5.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z',
 }
 type IconName = keyof typeof paths
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -46,7 +45,7 @@ const initial: Item[] = [
   { id: 4, kind: 'note', title: '灵感：为日常留一点空白', detail: '不把日程填满，给新想法留个位置。', at: minutesAgo(1440) },
 ]
 const nav = [
-  { id: 'dot', label: 'DOT-BOT', icon: 'dot' },
+  { id: 'dot', label: 'DOT-BOT' },
   { id: 'home', label: '今日总览', icon: 'home' },
   { id: 'inbox', label: '信息收件箱', icon: 'inbox' },
   { id: 'target', label: '专注空间', icon: 'target' },
@@ -374,7 +373,7 @@ function App() {
       <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-3 md:grid-cols-1 md:gap-1.5">
         {nav.map(entry => {
           const count = entry.id === 'dot' ? unread : entry.id === 'inbox' ? pending.length : 0
-          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}><Icon name={entry.icon} size={18} /><span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
+          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}>{entry.id === 'dot' ? <SkydiveIcon size={23} /> : <Icon name={entry.icon} size={18} />}<span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
         })}
       </nav>
       <div className="mt-auto hidden border-t border-(--line) py-5 md:flex md:items-center md:gap-3"><span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-(--soft) text-sm font-bold text-(--accent)">林</span><div><p className="text-sm font-bold">小林</p><p className={`mt-0.5 text-sm ${muted}`}>个人空间</p></div></div>
