@@ -1,0 +1,7 @@
+{
+  "operationId": "c029e651-e46f-885b-bc64-c9cd4e0a8554",
+  "targetTemplate": "ReactNextJsWithPayloadV1",
+  "startingRef": "refs/heads/figma/connect",
+  "startingSha": "4d2f9c902e69553b16ea8661f22ab6b56d9b3ed5",
+  "preTransitionSha": "61f547cac068319616b95b7c0514b04a789ec249"
+}
