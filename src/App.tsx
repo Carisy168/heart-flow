@@ -23,6 +23,8 @@ const paths = {
   reset: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
   close: 'm6 6 12 12M6 18 18 6',
   palette: 'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1.5-3.3 1 1 0 0 1 .8-1.7h1.2A3.5 3.5 0 0 0 21 12a9 9 0 0 0-9-9Zm-5 9h.01M9 7.5h.01M14 7h.01M17.5 10h.01',
+  settings: 'M10 3h4l.5 2.5 1.9 1.1 2.4-.8 2 3.4-1.9 1.7v2.2l1.9 1.7-2 3.4-2.4-.8-1.9 1.1L14 21h-4l-.5-2.5-1.9-1.1-2.4.8-2-3.4 1.9-1.7v-2.2L3.2 9.2l2-3.4 2.4.8 1.9-1.1L10 3Zm5 9a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
+  info: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Zm-10-1v6m0-10h.01',
 }
 type IconName = keyof typeof paths
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -185,6 +187,7 @@ function timeLabel(at: number) {
 
 function App() {
   const [view, setView] = useState<View>('dot')
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [packets, setPackets] = useState(initialPackets)
   const [packetId, setPacketId] = useState<number | null>(null)
   const [compose, setCompose] = useState(false)
@@ -205,6 +208,8 @@ function App() {
   const [sessions, setSessions] = useState(0)
   const [focusMinutes, setFocusMinutes] = useState(0)
   const captureRef = useRef<HTMLInputElement>(null)
+  const settingsButton = useRef<HTMLButtonElement>(null)
+  const settingsTitle = useRef<HTMLHeadingElement>(null)
   const now = new Date()
   const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(now)
   const greeting = now.getHours() < 11 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好'
@@ -216,6 +221,11 @@ function App() {
   const packet = packets.find(item => item.id === packetId)
   const unread = packets.filter(item => item.direction === 'in' && !item.read).length
   const theme = Object.fromEntries(tokenNames.map((name, i) => [`--${name}`, skins[skin].tokens[i]])) as CSSProperties
+  const viewLabel = nav.find(entry => entry.id === view)?.label
+
+  useEffect(() => {
+    if (settingsOpen) settingsTitle.current?.focus()
+  }, [settingsOpen])
 
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
@@ -251,9 +261,15 @@ function App() {
   }, [deadline, duration])
 
   function navigate(next: View) {
+    setSettingsOpen(false)
     setView(next)
     setFilter('all')
     if (next !== 'dot') setOutVersion(0)
+  }
+
+  function closeSettings() {
+    setSettingsOpen(false)
+    settingsButton.current?.focus()
   }
 
   function sendPacket(packet: Packet) {
@@ -297,8 +313,8 @@ function App() {
     setStatus(`当前皮肤：${skins[next].name}`)
   }
 
-  const skinPicker = (compact = false) => <div role="group" aria-label="选择皮肤" className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-3 min-[1120px]:grid-cols-5'}`}>
-    {skinKeys.map(key => <button key={key} type="button" aria-pressed={skin === key} onClick={() => chooseSkin(key)} className={`flex min-h-[64px] min-w-0 items-center gap-2.5 rounded-xl border p-2 text-left transition-colors ${key === 'xline' ? `col-span-2 ${compact ? '' : 'min-[1120px]:col-span-1'}` : ''} ${skin === key ? 'border-(--accent) bg-(--soft)' : 'border-(--line) bg-(--panel) hover:bg-(--sub)'}`}>
+  const skinPicker = (layout: 'home' | 'compact' | 'settings' = 'home') => <div role="group" aria-label="选择皮肤" className={`grid grid-cols-2 gap-2.5 ${layout === 'home' ? 'sm:grid-cols-3 min-[1120px]:grid-cols-5' : layout === 'settings' ? 'min-[580px]:grid-cols-3' : ''}`}>
+    {skinKeys.map(key => <button key={key} type="button" aria-pressed={skin === key} onClick={() => chooseSkin(key)} className={`flex min-h-[64px] min-w-0 items-center gap-2.5 rounded-xl border p-2 text-left transition-colors ${key === 'xline' ? `col-span-2 ${layout === 'home' ? 'min-[1120px]:col-span-1' : ''}` : ''} ${skin === key ? 'border-(--accent) bg-(--soft)' : 'border-(--line) bg-(--panel) hover:bg-(--sub)'}`}>
       <span aria-hidden="true" className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg min-[390px]:w-11" style={{ background: skins[key].sample }}><SkinArt skin={key} thumbnail /></span>
       <span className="min-w-0 flex-1"><span className="block text-sm leading-tight font-bold">{skins[key].name}</span><span className={`mt-1 block text-sm leading-tight ${muted}`}>{skins[key].motif}</span></span>
       {skin === key && <span aria-hidden="true" className="hidden size-2 shrink-0 rounded-full bg-(--accent) min-[460px]:block" />}
@@ -373,7 +389,7 @@ function App() {
       <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-3 md:grid-cols-1 md:gap-1.5">
         {nav.map(entry => {
           const count = entry.id === 'dot' ? unread : entry.id === 'inbox' ? pending.length : 0
-          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}>{entry.id === 'dot' ? <SkydiveIcon size={23} /> : <Icon name={entry.icon} size={18} />}<span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
+          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={!settingsOpen && view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${!settingsOpen && view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}>{entry.id === 'dot' ? <SkydiveIcon size={23} /> : <Icon name={entry.icon} size={18} />}<span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
         })}
       </nav>
       <div className="mt-auto hidden border-t border-(--line) py-5 md:flex md:items-center md:gap-3"><span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-(--soft) text-sm font-bold text-(--accent)">林</span><div><p className="text-sm font-bold">小林</p><p className={`mt-0.5 text-sm ${muted}`}>个人空间</p></div></div>
@@ -381,14 +397,36 @@ function App() {
     <div className="min-w-0">
       <header className="border-b border-(--line) bg-(--chrome)">
         <div className="mx-auto flex min-h-[70px] max-w-[1450px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 xl:px-10">
-          <div className={`flex min-w-0 items-center gap-2 text-sm ${muted}`}><span className="hidden lg:inline">工作空间</span><span className="hidden lg:inline"><Icon name="chevron" size={14} /></span><span className="font-semibold text-(--ink)">{nav.find(entry => entry.id === view)?.label}</span></div>
+          <div className={`flex min-w-0 items-center gap-2 text-sm ${muted}`}><span className="hidden lg:inline">工作空间</span><span className="hidden lg:inline"><Icon name="chevron" size={14} /></span><span className="font-semibold text-(--ink)">{settingsOpen ? '设置' : viewLabel}</span></div>
           <div className="flex shrink-0 items-center gap-2">
             <button onClick={() => { setQuery(''); setSearch(true) }} aria-label="搜索信息" className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-(--line) bg-(--panel) px-2 text-sm hover:bg-(--sub) sm:justify-start sm:px-3 lg:w-48 ${muted}`}><Icon name="search" size={17} /><span className="hidden sm:inline">搜索信息</span><kbd className="ml-auto hidden rounded-md bg-(--sub) px-1.5 py-0.5 font-display text-xs lg:inline">⌘ / Ctrl K</kbd></button>
             <button onClick={() => setSkinDialog(true)} aria-haspopup="dialog" className="flex min-h-11 items-center gap-2 rounded-xl border border-(--line) bg-(--soft) px-3 text-sm font-semibold text-(--accent) hover:bg-(--panel)"><Icon name="palette" size={17} />皮肤</button>
+            <button ref={settingsButton} type="button" onClick={() => settingsOpen ? settingsTitle.current?.focus() : setSettingsOpen(true)} aria-label="设置" aria-current={settingsOpen ? 'page' : undefined} title="设置" className={`grid size-11 place-items-center rounded-xl border border-(--line) ${settingsOpen ? 'bg-(--soft) text-(--accent)' : 'bg-(--panel) text-(--muted) hover:bg-(--soft)'}`}><Icon name="settings" size={19} /></button>
           </div>
         </div>
       </header>
       <main className="mx-auto max-w-[1450px] px-4 pt-6 pb-8 sm:px-7 lg:px-9 lg:pt-8 xl:px-10">
+        {settingsOpen && <div className="mx-auto max-w-[760px]">
+          <button type="button" onClick={closeSettings} className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-(--muted) hover:bg-(--soft) hover:text-(--accent)"><span className="rotate-180"><Icon name="arrow" size={17} /></span>返回{viewLabel}</button>
+          <div className="mb-7 flex items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-(--soft) text-(--accent)"><Icon name="settings" size={24} /></span>
+            <div><h1 ref={settingsTitle} tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight">设置</h1><p className={`mt-1.5 text-sm leading-6 ${muted}`}>调整工作台外观，了解当前预览环境。</p></div>
+          </div>
+          <div className="grid gap-4">
+            <section className={`${card} p-4 sm:p-6`} aria-labelledby="settings-appearance">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div><h2 id="settings-appearance" className="flex items-center gap-2 font-bold"><Icon name="palette" size={18} />外观</h2><p className={`mt-1.5 text-sm ${muted}`}>当前皮肤：{skins[skin].name} · 切换后即时应用</p></div>
+                {skin !== 'flow' && <button type="button" onClick={event => { event.currentTarget.closest('section')?.querySelector<HTMLButtonElement>('button[aria-pressed]')?.focus(); chooseSkin('flow') }} className="min-h-11 rounded-lg px-2 text-sm font-semibold text-(--accent) hover:bg-(--soft)">恢复默认外观</button>}
+              </div>
+              {skinPicker('settings')}
+            </section>
+            <section className={`${card} flex items-start gap-3 p-4 sm:p-6`} aria-labelledby="settings-preview">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--soft) text-(--accent)"><Icon name="info" size={18} /></span>
+              <div className="min-w-0"><h2 id="settings-preview" className="font-bold">本地预览</h2><p className={`mt-1.5 text-sm leading-6 ${muted}`}>设置仅在本次打开时生效。刷新后恢复默认外观与示例数据。DOT-BOT 未连接真实智能体或设备。</p></div>
+            </section>
+          </div>
+        </div>}
+        <div hidden={settingsOpen}>
         {view === 'dot' ? <DotBot key={outVersion} packets={packets} onCompose={() => setCompose(true)} onOpen={setPacketId} outVersion={outVersion} /> : view === 'home' ? <>
           <section className="relative isolate flex min-h-[210px] items-center overflow-hidden rounded-(--radius) border border-(--line) bg-[linear-gradient(105deg,var(--hero-start)_6%,var(--hero-end)_100%)] px-6 py-7 sm:px-9 lg:min-h-[224px]">
             <SkinArt skin={skin} />
@@ -412,6 +450,7 @@ function App() {
           {view === 'target' ? <div className="grid items-start gap-5 lg:grid-cols-2">{focusCard}{overview}</div> : <div className="grid gap-5">{view === 'inbox' && captureCard}{inboxCard}</div>}
         </>}
         <footer className={`mt-6 text-sm ${muted}`}><span className="mr-2 inline-block size-1.5 rounded-full bg-(--accent) align-middle" />{view === 'dot' ? '未连接真实智能体或设备，刷新后恢复示例数据。' : '当前为本地预览，刷新后恢复默认皮肤和示例数据。'}</footer>
+        </div>
       </main>
     </div>
     <div role="status" className="sr-only">{status}</div>
@@ -422,7 +461,7 @@ function App() {
     }} /></Dialog>}
     {skinDialog && <Dialog title="选择界面皮肤" onClose={() => setSkinDialog(false)}>
       <p className={`mb-4 text-sm ${muted}`}>即时应用到整个工作台，不影响当前内容和专注计时。</p>
-      {skinPicker(true)}
+      {skinPicker('compact')}
     </Dialog>}
     {search && <Dialog title="搜索信息" onClose={() => setSearch(false)}>
       <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="输入关键词…" aria-label="搜索关键词" className="min-h-11 w-full rounded-xl border border-(--line) bg-(--sub) px-3 text-sm placeholder:text-(--muted)" />
