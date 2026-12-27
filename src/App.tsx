@@ -1,0 +1,414 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { CSSProperties, FormEvent, ReactNode } from 'react'
+
+const paths = {
+  flow: 'M2 8c3 0 3-3 6-3s3 3 6 3 3-3 8-3M2 13c3 0 3-3 6-3s3 3 6 3 3-3 8-3M2 18c3 0 3-3 6-3s3 3 6 3 3-3 8-3',
+  home: 'm3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z',
+  inbox: 'M4 4h16l2 10v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5L4 4Zm-2 10h6l2 3h4l2-3h6',
+  target: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 12h.01',
+  archive: 'M3 4h18v5H3zM5 9v11h14V9m-10 4h6',
+  search: 'm20 20-4-4m2-5a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
+  plus: 'M12 5v14M5 12h14',
+  note: 'M6 3h9l4 4v14H5V3h1Zm8 0v5h5M8 12h8m-8 4h6',
+  link: 'm10 13 4-4m-6 7-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 1 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0',
+  check: 'M5 5h14v14H5zm3 7 3 3 5-6',
+  arrow: 'M4 12h15m-6-6 6 6-6 6',
+  chevron: 'm9 6 6 6-6 6',
+  calendar: 'M4 6h16v15H4zM8 3v6m8-6v6M4 11h16',
+  spark: 'M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z',
+  play: 'm9 5 11 7-11 7z',
+  pause: 'M9 5v14m6-14v14',
+  reset: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
+  close: 'm6 6 12 12M6 18 18 6',
+  palette: 'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1.5-3.3 1 1 0 0 1 .8-1.7h1.2A3.5 3.5 0 0 0 21 12a9 9 0 0 0-9-9Zm-5 9h.01M9 7.5h.01M14 7h.01M17.5 10h.01',
+}
+type IconName = keyof typeof paths
+function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" className="shrink-0"><path d={paths[name]} /></svg>
+}
+
+const kinds = {
+  note: { label: '笔记', icon: 'note', tint: 'bg-(--soft) text-(--accent)' },
+  link: { label: '链接', icon: 'link', tint: 'bg-(--link-bg) text-(--link)' },
+  check: { label: '待办', icon: 'check', tint: 'bg-(--task-bg) text-(--task)' },
+} as const
+type Kind = keyof typeof kinds
+type Item = { id: number; kind: Kind; title: string; detail: string; at: number; archived?: boolean }
+const kindKeys = Object.keys(kinds) as Kind[]
+const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000
+const initial: Item[] = [
+  { id: 1, kind: 'note', title: '关于深度工作的几个想法', detail: '把注意力留给真正重要的事。', at: minutesAgo(12) },
+  { id: 2, kind: 'link', title: '如何建立自己的知识管理系统', detail: '待读文章 · 个人知识管理', at: minutesAgo(46) },
+  { id: 3, kind: 'check', title: '整理本周阅读笔记', detail: '把有用的观点提炼成三条行动。', at: minutesAgo(125) },
+  { id: 4, kind: 'note', title: '灵感：为日常留一点空白', detail: '不把日程填满，给新想法留个位置。', at: minutesAgo(1440) },
+]
+const nav = [
+  { id: 'home', label: '今日总览', icon: 'home' },
+  { id: 'inbox', label: '信息收件箱', icon: 'inbox' },
+  { id: 'target', label: '专注空间', icon: 'target' },
+  { id: 'archive', label: '已归档', icon: 'archive' },
+] as const
+type View = typeof nav[number]['id']
+const card = 'rounded-(--radius) border border-(--line) bg-(--panel)'
+const muted = 'text-(--muted)'
+
+const skins = {
+  flow: {
+    name: '心流紫', motif: '丝线 · 柔光', color: '#ae8ce7',
+    sample: 'linear-gradient(120deg,#f7efff,#d4bdf6)',
+    tokens: ['#f8f7fa', '#fcfbfd', '#ffffff', '#faf8fc', '#eae6ee', '#252035', '#635b70', '#654399', '#6841ad', '#ffffff', '#56338f', '#f0eafa', '#f3eafa', '#ded0f6', '#302043', '#59476b', '#292039', '#faf5ff', '#e0d5eb', '#e5d4ff', '#322044', '#e6f0fb', '#325d96', '#e5f0e8', '#316853', '22px'],
+  },
+  apple: {
+    name: 'Apple', motif: '液态玻璃 · 银白', color: '#6684b8',
+    sample: 'linear-gradient(130deg,#fff,#d3e1f4 63%,#adbfdf)',
+    tokens: ['#eef1f6', '#f8fafd', '#ffffff', '#f3f6fa', '#d7dfe9', '#131c2c', '#495971', '#23568a', '#23568a', '#ffffff', '#194270', '#e5edf9', '#f6f9fe', '#d4e0f1', '#18243b', '#3e5069', '#e1eaf7', '#17243a', '#40536f', '#234f81', '#ffffff', '#e5edf9', '#23568a', '#e2f0ec', '#295f54', '28px'],
+  },
+  tencent: {
+    name: '腾讯', motif: '数字云 · 蓝绿光栅', color: '#29ced2',
+    sample: 'linear-gradient(130deg,#0d2d71,#195fd0 58%,#46dcc5)',
+    tokens: ['#edf4fb', '#f7fbff', '#ffffff', '#f2f7ff', '#d9e5f3', '#122244', '#435777', '#184da0', '#1756b7', '#ffffff', '#15468d', '#e3eeff', '#0c2256', '#1659aa', '#f3faff', '#d7e9ff', '#103475', '#f3faff', '#d5e6ff', '#a9f2ee', '#103d52', '#e2efff', '#1a509d', '#e1f6f2', '#206053', '17px'],
+  },
+  douyin: {
+    name: '抖音', motif: '频谱 · 青粉错位', color: '#58f8e8',
+    sample: 'linear-gradient(130deg,#161925 27%,#382139 63%,#841e4d)',
+    tokens: ['#101116', '#15161d', '#1b1d26', '#222530', '#373b4a', '#f6f7fe', '#bbc1d1', '#73f7ec', '#70f4e6', '#102321', '#a5fff6', '#243a41', '#14151e', '#311b36', '#fbfaff', '#ddd9ee', '#202235', '#faf6ff', '#ded9f5', '#ff9ac3', '#391329', '#24384c', '#97d9ff', '#342536', '#ffb5d6', '15px'],
+  },
+  xline: {
+    name: 'X 线条', motif: '交叉光轨 · 纯白', color: '#486a2a',
+    sample: '#ffffff',
+    tokens: ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#dde1dc', '#1d241e', '#4d584e', '#3c5b26', '#d6f39e', '#253716', '#c5ea7e', '#eff6e6', '#ffffff', '#ffffff', '#1d241e', '#4d584e', '#ffffff', '#1d241e', '#4d584e', '#d6f39e', '#253716', '#edf3f8', '#2e5474', '#eff6e6', '#3c5b26', '10px'],
+  },
+} as const
+type Skin = keyof typeof skins
+const skinKeys = Object.keys(skins) as Skin[]
+const tokenNames = 'canvas chrome panel sub line ink muted accent action action-ink action-hover soft hero-start hero-end hero-ink hero-muted focus focus-ink focus-muted focus-action focus-action-ink link-bg link task-bg task radius'.split(' ')
+
+function Ribbon() {
+  return <svg aria-hidden="true" viewBox="0 0 680 260" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-y-0 right-0 h-full w-[69%] opacity-65 md:opacity-100">
+    <defs>
+      <linearGradient id="thread" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+        <stop stopColor="#b495e3" stopOpacity=".22" /><stop offset=".47" stopColor="#8956cc" stopOpacity=".86" /><stop offset=".78" stopColor="#7746b9" stopOpacity=".83" /><stop offset="1" stopColor="#9368ca" stopOpacity=".34" />
+      </linearGradient>
+      <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#7752a7" opacity=".21" /></pattern>
+      <radialGradient id="dots-fade"><stop offset=".3" stopColor="white" /><stop offset="1" stopColor="black" /></radialGradient>
+      <mask id="dot-mask"><ellipse cx="435" cy="129" rx="272" ry="177" fill="url(#dots-fade)" /></mask>
+    </defs>
+    <rect width="680" height="260" fill="url(#dots)" mask="url(#dot-mask)" />
+    {Array.from({ length: 49 }, (_, i) => {
+      const t = i / 48
+      return <path key={i} d={`M ${25 + t * 145} ${274 - 20 * t} C ${145 + 53 * t} ${198 - 34 * t}, ${186 + 83 * t} ${23 + 20 * t}, ${301 + 35 * t} ${68 + 57 * t} C ${404 + 24 * t} ${110 + 115 * t}, ${424 + 49 * t} ${239 - 59 * t}, ${512 + 37 * t} ${179 - 37 * t} C ${569 + 40 * t} ${139 - 28 * t}, ${579 + 46 * t} ${25 - 56 * t}, ${701 + 100 * t} ${-14 + 55 * t}`} fill="none" stroke="url(#thread)" strokeWidth={i % 8 === 0 ? '1.17' : '.85'} />
+    })}
+    <path d="M501 48q0 11 11 11-11 0-11 11 0-11-11-11 11 0 11-11ZM618 184q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7Z" fill="#8a61bd" />
+    <circle cx="476" cy="83" r="2" fill="#a27ecd" /><circle cx="638" cy="159" r="2" fill="#a27ecd" />
+  </svg>
+}
+
+function SkinArt({ skin, thumbnail = false }: { skin: Skin; thumbnail?: boolean }) {
+  const className = thumbnail ? 'absolute inset-0 size-full' : 'pointer-events-none absolute inset-y-0 right-0 h-full w-[83%] sm:w-[72%]'
+  const uid = `skin-art-${useId()}`
+  if (skin === 'flow' && !thumbnail) return <Ribbon />
+  return <svg aria-hidden="true" viewBox={thumbnail ? (skin === 'xline' ? '333 12 244 236' : '205 15 380 230') : '0 0 680 260'} preserveAspectRatio="xMidYMid slice" className={className}>
+    <defs>
+      <linearGradient id={`${uid}-glass`} x2="1" y2="1" gradientUnits="objectBoundingBox">
+        <stop stopColor="#ffffff" /><stop offset=".3" stopColor="#e9f3ff" stopOpacity=".67" /><stop offset=".58" stopColor="#8da9d5" stopOpacity=".48" /><stop offset=".82" stopColor="#fbfdff" /><stop offset="1" stopColor="#7895c7" />
+      </linearGradient>
+      <linearGradient id={`${uid}-cloud`} x2=".9" y2="1" gradientUnits="objectBoundingBox"><stop stopColor="#6df4dc" /><stop offset=".58" stopColor="#449ffc" /><stop offset="1" stopColor="#3a59d4" stopOpacity=".25" /></linearGradient>
+      <linearGradient id={`${uid}-pulse`} x2="1" y2=".65" gradientUnits="objectBoundingBox"><stop stopColor="#55f7e6" /><stop offset=".47" stopColor="#74f8e7" /><stop offset=".57" stopColor="#f980b6" /><stop offset="1" stopColor="#fc528d" /></linearGradient>
+      <linearGradient id={`${uid}-cross`} x1="200" y1="0" x2="690" y2="0" gradientUnits="userSpaceOnUse"><stop stopColor="#849568" stopOpacity=".14" /><stop offset=".42" stopColor="#688f2a" /><stop offset=".57" stopColor="#466527" /><stop offset="1" stopColor="#88a44c" stopOpacity=".42" /></linearGradient>
+      <pattern id={`${uid}-grid`} width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 23V0H23" fill="none" stroke={skin === 'douyin' ? '#e196e3' : '#76cefb'} strokeOpacity=".33" /><circle r="1.5" fill="#90e9f1" opacity=".65" /></pattern>
+    </defs>
+    {skin === 'flow' && Array.from({ length: 14 }, (_, i) => <path key={i} d={`M160 ${215 + i * 4}C270 ${-68 + i * 13} 306 ${50 + i * 5} 395 ${119 + i * 5}S528 ${192 - i * 4} 650 ${10 + i * 5}`} fill="none" stroke="#8f63cc" strokeWidth="2" opacity=".68" />)}
+    {skin === 'apple' && <g transform="rotate(-20 455 130)">
+      <ellipse cx="455" cy="130" rx="157" ry="83" fill="none" stroke="#8da5c8" strokeOpacity=".52" strokeWidth="34" transform="translate(7 15)" />
+      <ellipse cx="455" cy="130" rx="157" ry="83" fill="none" stroke={`url(#${uid}-glass)`} strokeWidth="46" />
+      <ellipse cx="455" cy="130" rx="177" ry="103" fill="none" stroke="white" strokeOpacity=".8" strokeWidth="2" />
+      <ellipse cx="455" cy="130" rx="136" ry="63" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="2" />
+      <circle cx="473" cy="130" r="49" fill={`url(#${uid}-glass)`} stroke="white" strokeWidth="2" />
+      <circle cx="460" cy="115" r="9" fill="white" opacity=".72" /><circle cx="584" cy="73" r="9" fill="white" opacity=".96" />
+    </g>}
+    {skin === 'tencent' && <>
+      <rect x="250" width="430" height="260" fill={`url(#${uid}-grid)`} opacity=".76" />
+      {Array.from({ length: 7 }, (_, i) => <path key={i} transform={`translate(${i * 4} ${i * 8})`} d="M261 157 412 64l159 44-142 94z" fill={i === 0 ? `url(#${uid}-cloud)` : 'none'} fillOpacity=".55" stroke={`url(#${uid}-cloud)`} strokeWidth={i === 0 ? 2.5 : 1.1} />)}
+      <path d="M360 128c-1-13 10-23 25-23 6-19 26-32 49-29 20 2 32 15 33 28 22-1 35 10 32 24-3 13-17 20-38 20h-70c-19 0-29-7-31-20Z" fill={`url(#${uid}-cloud)`} stroke="#bafcf3" strokeWidth="2" />
+      <path d="M291 86h22m-11-11v22m248 78h22m-11-11v22M521 49h16m-8-8v16" stroke="#9ff8f0" strokeWidth="2" />
+    </>}
+    {skin === 'douyin' && <>
+      <rect x="205" width="475" height="260" fill={`url(#${uid}-grid)`} opacity=".6" />
+      <g opacity=".68">{Array.from({ length: 24 }, (_, i) => {
+        const height = 15 + Math.abs(Math.sin(i * .56) * Math.cos(i * .17)) * 119
+        return <path key={i} d={`M${260 + i * 15} ${131-height}v${height * 2}`} stroke={i < 12 ? '#45e6e4' : '#f965a3'} strokeWidth={i % 3 === 0 ? 3 : 1} />
+      })}</g>
+      <path d="M210 142h75l28-43 29 75 40-121 37 162 29-108 32 52 27-32h115" fill="none" stroke="#fa5298" strokeWidth="5" strokeLinejoin="round" transform="translate(4 5)" />
+      <path d="M210 142h75l28-43 29 75 40-121 37 162 29-108 32 52 27-32h115" fill="none" stroke={`url(#${uid}-pulse)`} strokeWidth="4" strokeLinejoin="round" />
+      <path d="M501 49h53m-16 8h36M310 202h43m-27 9h42" stroke="#80fdf4" opacity=".8" strokeWidth="2" />
+    </>}
+    {skin === 'xline' && <>
+      <g fill="none" stroke="#789059" opacity=".38">
+        <path d="M215 38h432v184H215zM215 130h432M454 38v184" strokeDasharray="3 8" />
+        <circle cx="454" cy="130" r="80" /><circle cx="454" cy="130" r="105" strokeDasharray="2 8" />
+      </g>
+      <g fill="none" stroke={`url(#${uid}-cross)`}>
+        {Array.from({ length: 17 }, (_, i) => <path key={i} d={`M${225 + i * 7} ${-24 + i * 3}L${614 + i * 6} ${270 + i * 2}M${642 - i * 3} ${-26 + i * 5}L${222 + i * 6} ${283 + i * 2}`} strokeWidth={i % 8 === 0 ? 2.3 : .85} opacity={i % 8 === 0 ? 1 : .54} />)}
+        <path d="M314 17 593 244M593 17 314 244" strokeWidth="3.5" />
+      </g>
+      <path d="M453 119l11 11-11 11-11-11z" fill="#e9fac9" stroke="#4b6c28" strokeWidth="2.5" />
+      <circle cx="453" cy="130" r="2.5" fill="#4b6c28" />
+      <path d="M230 51h19m-19 0v17m390 141h19m0 0v-17M632 58h14m-7-7v14M248 192h14m-7-7v14" fill="none" stroke="#6c8845" strokeWidth="1.5" />
+    </>}
+  </svg>
+}
+
+function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog?.showModal()
+    return () => dialog?.close()
+  }, [])
+  return <dialog ref={ref} onCancel={event => { event.preventDefault(); onClose() }} aria-labelledby="dialog-title" className="fixed inset-0 m-auto max-h-[90dvh] w-[min(92vw,520px)] max-w-none overflow-auto rounded-(--radius) border border-(--line) bg-(--panel) p-5 text-(--ink) shadow-xl backdrop:bg-black/40 sm:p-6">
+    <div className="mb-4 flex items-center justify-between gap-3"><h2 id="dialog-title" className="min-w-0 break-words text-lg font-bold">{title}</h2><button type="button" aria-label="关闭" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl hover:bg-(--sub)"><Icon name="close" /></button></div>
+    {children}
+  </dialog>
+}
+
+function timeLabel(at: number) {
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60_000))
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前`
+  if (minutes < 2880) return '昨天'
+  return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(at)
+}
+
+function App() {
+  const [view, setView] = useState<View>('home')
+  const [skin, setSkin] = useState<Skin>('flow')
+  const [skinDialog, setSkinDialog] = useState(false)
+  const [items, setItems] = useState(initial)
+  const [kind, setKind] = useState<Kind>('note')
+  const [filter, setFilter] = useState<Kind | 'all'>('all')
+  const [draft, setDraft] = useState('')
+  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [status, setStatus] = useState('')
+  const [duration, setDuration] = useState(25)
+  const [left, setLeft] = useState(25 * 60)
+  const [deadline, setDeadline] = useState<number | null>(null)
+  const [sessions, setSessions] = useState(0)
+  const [focusMinutes, setFocusMinutes] = useState(0)
+  const captureRef = useRef<HTMLInputElement>(null)
+  const now = new Date()
+  const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(now)
+  const greeting = now.getHours() < 11 ? '早上好' : now.getHours() < 18 ? '下午好' : '晚上好'
+  const pending = items.filter(item => !item.archived)
+  const archived = items.filter(item => item.archived)
+  const listed = (view === 'archive' ? archived : pending).filter(item => filter === 'all' || item.kind === filter)
+  const match = items.filter(item => `${item.title} ${item.detail} ${kinds[item.kind].label}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const detail = items.find(item => item.id === selected)
+  const theme = Object.fromEntries(tokenNames.map((name, i) => [`--${name}`, skins[skin].tokens[i]])) as CSSProperties
+
+  useEffect(() => {
+    function keyboard(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSkinDialog(false)
+        setSelected(null)
+        setQuery('')
+        setSearch(true)
+      }
+    }
+    window.addEventListener('keydown', keyboard)
+    return () => window.removeEventListener('keydown', keyboard)
+  }, [])
+
+  useEffect(() => {
+    if (deadline === null) return
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      setLeft(remaining)
+      if (remaining === 0) {
+        window.clearInterval(interval)
+        setDeadline(null)
+        setSessions(value => value + 1)
+        setFocusMinutes(value => value + duration)
+        setStatus('完成了一次专注。休息一下吧！')
+      }
+    }
+    const interval = window.setInterval(tick, 250)
+    return () => window.clearInterval(interval)
+  }, [deadline, duration])
+
+  function navigate(next: View) {
+    setView(next)
+    setFilter('all')
+  }
+  function capture(event: FormEvent) {
+    event.preventDefault()
+    const title = draft.trim()
+    if (!title) { captureRef.current?.focus(); return }
+    setItems(value => [{ id: Date.now(), title, kind, detail: '', at: Date.now() }, ...value])
+    setDraft('')
+    setFilter('all')
+    setStatus(`已捕捉：${title}`)
+    captureRef.current?.focus()
+  }
+  function toggleArchive(item: Item) {
+    setItems(value => value.map(entry => entry.id === item.id ? { ...entry, archived: !entry.archived } : entry))
+    setStatus(item.archived ? `已移回收件箱：${item.title}` : `已归档：${item.title}`)
+  }
+  function resetTimer(value = duration) {
+    setDuration(value)
+    setLeft(value * 60)
+    setDeadline(null)
+  }
+  function toggleTimer() {
+    if (deadline !== null) {
+      setLeft(Math.max(1, Math.ceil((deadline - Date.now()) / 1000)))
+      setDeadline(null)
+    } else {
+      const starting = left || duration * 60
+      setLeft(starting)
+      setDeadline(Date.now() + starting * 1000)
+    }
+  }
+
+  function chooseSkin(next: Skin) {
+    setSkin(next)
+    setStatus(`当前皮肤：${skins[next].name}`)
+  }
+
+  const skinPicker = (compact = false) => <div role="group" aria-label="选择皮肤" className={`grid grid-cols-2 gap-2.5 ${compact ? '' : 'sm:grid-cols-3 min-[1120px]:grid-cols-5'}`}>
+    {skinKeys.map(key => <button key={key} type="button" aria-pressed={skin === key} onClick={() => chooseSkin(key)} className={`flex min-h-[64px] min-w-0 items-center gap-2.5 rounded-xl border p-2 text-left transition-colors ${key === 'xline' ? `col-span-2 ${compact ? '' : 'min-[1120px]:col-span-1'}` : ''} ${skin === key ? 'border-(--accent) bg-(--soft)' : 'border-(--line) bg-(--panel) hover:bg-(--sub)'}`}>
+      <span aria-hidden="true" className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg min-[390px]:w-11" style={{ background: skins[key].sample }}><SkinArt skin={key} thumbnail /></span>
+      <span className="min-w-0 flex-1"><span className="block text-sm leading-tight font-bold">{skins[key].name}</span><span className={`mt-1 block text-sm leading-tight ${muted}`}>{skins[key].motif}</span></span>
+      {skin === key && <span aria-hidden="true" className="hidden size-2 shrink-0 rounded-full bg-(--accent) min-[460px]:block" />}
+    </button>)}
+  </div>
+
+  const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-[11px] bg-(--action) px-4 text-sm font-semibold text-(--action-ink) transition-colors hover:bg-(--action-hover)'
+  const captureCard = <section className={`${card} p-5 sm:px-6`} aria-labelledby="capture-title">
+    <div className="mb-4 flex items-start gap-3"><span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-[11px] bg-(--soft) text-(--accent)"><Icon name="plus" /></span><div><h2 id="capture-title" className="font-bold">快速捕捉</h2><p className={`mt-0.5 text-sm ${muted}`}>先记下来，稍后再整理。</p></div></div>
+    <form onSubmit={capture}>
+      <div className="flex items-center gap-2 rounded-xl border border-(--line) bg-(--sub) p-1.5 pl-3.5 focus-within:border-(--accent) sm:pl-4">
+        <input ref={captureRef} value={draft} onChange={event => setDraft(event.target.value)} aria-label="要捕捉的内容" maxLength={240} placeholder={kind === 'link' ? '粘贴一个链接…' : kind === 'check' ? '有什么事要做？' : '此刻，你想记下什么？'} className="min-h-11 min-w-0 flex-1 rounded-sm bg-transparent text-sm placeholder:text-(--muted) focus-visible:outline-(--accent)" />
+        <button type="submit" className={`${primary} shrink-0`}><Icon name="plus" size={17} />捕捉</button>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-1" aria-label="捕捉类型">
+        {kindKeys.map(key => <button type="button" key={key} aria-pressed={kind === key} onClick={() => { setKind(key); captureRef.current?.focus() }} className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-sm ${kind === key ? 'bg-(--soft) font-semibold text-(--accent)' : `${muted} hover:bg-(--sub)`}`}><Icon name={kinds[key].icon} size={16} />{kinds[key].label}</button>)}
+      </div>
+    </form>
+  </section>
+
+  const inboxCard = <section className={`${card} min-w-0 p-5 sm:px-6`} aria-labelledby="inbox-title">
+    <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2.5"><h2 id="inbox-title" className="font-bold">{view === 'archive' ? '已归档' : '待处理信息'}</h2><span className="rounded-md bg-(--soft) px-2 py-0.5 text-xs font-semibold text-(--accent)">{view === 'archive' ? archived.length : pending.length}</span></div>
+      {view === 'home' && <button className="flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold text-(--accent) hover:bg-(--sub)" onClick={() => navigate('inbox')}>查看全部<Icon name="arrow" size={16} /></button>}
+    </div>
+    <div className="mt-1 flex flex-wrap gap-1 border-b border-(--line)" aria-label="信息类型筛选">
+      {(['all', ...kindKeys] as const).map(key => <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)} className={`min-h-11 border-b-2 px-3 text-sm ${filter === key ? 'border-(--accent) font-semibold text-(--accent)' : `border-transparent ${muted} hover:text-(--accent)`}`}>{key === 'all' ? '全部' : kinds[key].label}</button>)}
+    </div>
+    {listed.length ? <ul className="divide-y divide-(--line)">{(view === 'home' ? listed.slice(0, 3) : listed).map(item => <li key={item.id} className="flex min-w-0 items-center gap-1.5 py-1.5 sm:gap-2">
+      <button onClick={() => setSelected(item.id)} className="flex min-h-[57px] min-w-0 flex-1 items-center gap-3 rounded-lg text-left hover:bg-(--sub)"><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${kinds[item.kind].tint}`}><Icon name={item.kind} size={18} /></span><span className="min-w-0"><span className="block truncate text-sm font-semibold">{item.title}</span><span className={`mt-1 block truncate text-sm ${muted}`}>{item.detail || kinds[item.kind].label}</span></span></button>
+      <span className={`hidden shrink-0 text-sm sm:inline ${muted}`}>{timeLabel(item.at)}</span>
+      <button onClick={() => toggleArchive(item)} title={item.archived ? '移回收件箱' : '归档'} aria-label={`${item.archived ? '移回收件箱' : '归档'}：${item.title}`} className={`grid size-11 shrink-0 place-items-center rounded-lg hover:bg-(--soft) ${muted}`}><Icon name={item.archived ? 'reset' : 'archive'} size={18} /></button>
+    </li>)}</ul> : <p className={`py-8 text-center text-sm ${muted}`}>这里还没有{filter === 'all' ? '信息' : kinds[filter].label}。</p>}
+  </section>
+
+  const focusCard = <section className="relative overflow-hidden rounded-(--radius) border border-(--line) bg-(--focus) px-5 py-5 text-(--focus-ink) sm:px-6" aria-labelledby="focus-title">
+    <svg aria-hidden="true" viewBox="0 0 340 330" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 h-full w-full opacity-35" style={{ color: skins[skin].color }}>
+      {Array.from({ length: 8 }, (_, i) => {
+        if (skin === 'xline') return <path key={i} d={`M${202 + i * 11} -4l145 145M${344 - i * 10} -6 209 ${133 - i * 9}`} fill="none" stroke="currentColor" strokeWidth={i === 3 ? 1.5 : .68} />
+        if (skin === 'tencent' || skin === 'douyin') return <rect key={i} x={258 - i * 8} y={15 - i * 7} width={76 + i * 19} height={46 + i * 15} rx={skin === 'tencent' ? 10 : 1} fill="none" stroke="currentColor" strokeWidth=".65" transform="rotate(-22 307 55)" />
+        return <circle key={i} cx="312" cy="52" r={26 + 14 * i} fill="none" stroke="currentColor" strokeWidth={skin === 'apple' ? 1.2 : .65} />
+      })}
+    </svg>
+    <div className="relative">
+      <div className="flex items-center gap-2.5"><span className="grid size-9 place-items-center rounded-[10px] bg-current/10"><Icon name="target" size={18} /></span><h2 id="focus-title" className="font-bold">专注计时</h2></div>
+      <div className="mt-4 text-center">
+        <p className="text-sm text-(--focus-muted)">{deadline !== null ? '专注进行中' : left === 0 ? '本轮已完成' : '一次只做一件事'}</p>
+        <div role="timer" aria-label="专注剩余时间" className="mt-0.5 font-display text-[clamp(3rem,6vw,3.8rem)] leading-tight font-medium tracking-[-0.065em] tabular-nums">{String(Math.floor(left / 60)).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}</div>
+        <div className="mx-auto mt-3 flex max-w-75 items-center gap-2">
+          <button onClick={toggleTimer} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[11px] bg-(--focus-action) px-3 text-sm font-bold text-(--focus-action-ink) hover:underline focus-visible:outline-(--focus-ink)"><Icon name={deadline !== null ? 'pause' : 'play'} size={16} />{deadline !== null ? '暂停专注' : left > 0 && left < duration * 60 ? '继续专注' : '开始专注'}</button>
+          <button onClick={() => resetTimer()} aria-label="重置计时" title="重置计时" className="grid size-11 shrink-0 place-items-center rounded-[11px] border border-current/50 hover:bg-current/10"><Icon name="reset" size={17} /></button>
+        </div>
+        {view === 'target' && <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label="专注时长">
+          {[15, 25, 45].map(value => <button key={value} aria-pressed={duration === value} onClick={() => resetTimer(value)} className={`min-h-11 rounded-lg px-3 text-sm ${duration === value ? 'bg-(--focus-action) text-(--focus-action-ink) focus-visible:outline-(--focus-ink)' : 'border border-current/50 hover:bg-current/10'}`}>{value} 分钟</button>)}
+        </div>}
+      </div>
+    </div>
+  </section>
+
+  const overview = <section className={`${card} p-5 sm:px-6`} aria-labelledby="overview-title">
+    <div className="flex items-center gap-2.5"><Icon name="spark" size={18} /><h2 id="overview-title" className="font-bold">今日节奏</h2></div>
+    <div className="mt-4 grid grid-cols-2 divide-x divide-(--line) rounded-xl bg-(--sub) py-3">
+      {[{ value: focusMinutes, label: '专注分钟' }, { value: sessions, label: '完成轮次' }].map(stat => <div key={stat.label} className="text-center"><p className="font-display text-2xl font-semibold text-(--accent) tabular-nums">{stat.value}</p><p className={`mt-0.5 text-sm ${muted}`}>{stat.label}</p></div>)}
+    </div>
+  </section>
+
+  return <div data-skin={skin} style={theme} className="min-h-screen bg-(--canvas) text-(--ink) md:grid md:grid-cols-[218px_minmax(0,1fr)] xl:grid-cols-[246px_minmax(0,1fr)]">
+    <aside className="flex min-w-0 flex-col border-b border-(--line) bg-(--chrome) px-3 pt-4 md:sticky md:top-0 md:h-screen md:border-r md:border-b-0 md:px-4 md:pt-7 xl:px-5" aria-label="侧栏">
+      <button onClick={() => navigate('home')} className="mx-1 flex min-h-11 w-fit items-center gap-3 rounded-xl text-left md:mx-2" aria-label="心流，返回今日总览">
+        <span className="grid size-10 place-items-center rounded-[12px] bg-(--action) text-(--action-ink)"><Icon name="flow" size={23} /></span><span><span className="block text-[19px] leading-tight font-bold">心流</span><span className={`block font-display text-xs font-semibold tracking-[.15em] ${muted}`}>FLOWSPACE</span></span>
+      </button>
+      <p className={`mt-11 hidden px-3 text-sm font-medium md:block ${muted}`}>工作空间</p>
+      <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-4 md:grid-cols-1 md:gap-1.5">
+        {nav.map(entry => <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}><Icon name={entry.icon} size={18} /><span>{entry.label}</span>{entry.id === 'inbox' && pending.length > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{pending.length}</span>}</button>)}
+      </nav>
+      <div className="mt-auto hidden border-t border-(--line) py-5 md:flex md:items-center md:gap-3"><span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-(--soft) text-sm font-bold text-(--accent)">林</span><div><p className="text-sm font-bold">小林</p><p className={`mt-0.5 text-sm ${muted}`}>个人空间</p></div></div>
+    </aside>
+    <div className="min-w-0">
+      <header className="border-b border-(--line) bg-(--chrome)">
+        <div className="mx-auto flex min-h-[70px] max-w-[1450px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 xl:px-10">
+          <div className={`flex min-w-0 items-center gap-2 text-sm ${muted}`}><span className="hidden lg:inline">工作空间</span><span className="hidden lg:inline"><Icon name="chevron" size={14} /></span><span className="font-semibold text-(--ink)">{nav.find(entry => entry.id === view)?.label}</span></div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button onClick={() => { setQuery(''); setSearch(true) }} aria-label="搜索信息" className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-(--line) bg-(--panel) px-2 text-sm hover:bg-(--sub) sm:justify-start sm:px-3 lg:w-48 ${muted}`}><Icon name="search" size={17} /><span className="hidden sm:inline">搜索信息</span><kbd className="ml-auto hidden rounded-md bg-(--sub) px-1.5 py-0.5 font-display text-xs lg:inline">⌘ / Ctrl K</kbd></button>
+            <button onClick={() => setSkinDialog(true)} aria-haspopup="dialog" className="flex min-h-11 items-center gap-2 rounded-xl border border-(--line) bg-(--soft) px-3 text-sm font-semibold text-(--accent) hover:bg-(--panel)"><Icon name="palette" size={17} />皮肤</button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-[1450px] px-4 pt-6 pb-8 sm:px-7 lg:px-9 lg:pt-8 xl:px-10">
+        {view === 'home' ? <>
+          <section className="relative isolate flex min-h-[210px] items-center overflow-hidden rounded-(--radius) border border-(--line) bg-[linear-gradient(105deg,var(--hero-start)_6%,var(--hero-end)_100%)] px-6 py-7 sm:px-9 lg:min-h-[224px]">
+            <SkinArt skin={skin} />
+            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--hero-start)_8%,var(--hero-start)_37%,transparent_95%)] md:bg-[linear-gradient(90deg,var(--hero-start)_8%,var(--hero-start)_34%,transparent_69%)]" />
+            <div className="relative">
+              <div className="inline-flex items-center gap-2 rounded-full border border-current/25 bg-(--hero-start) px-3 py-1 text-sm font-medium text-(--hero-muted)"><Icon name="calendar" size={15} />{date}</div>
+              <h1 className="mt-4 text-[clamp(2rem,4.3vw,2.8rem)] leading-tight font-bold tracking-[-0.055em] text-(--hero-ink)">{greeting}，小林<span className="ml-2 inline-flex align-middle"><Icon name="spark" size={23} /></span></h1>
+              <p className="mt-3 max-w-[26ch] text-sm leading-7 text-(--hero-muted) sm:max-w-none sm:text-[15px]">清空脑海里的杂音，把注意力留给重要的事。</p>
+            </div>
+          </section>
+          <section aria-labelledby="skin-title" className="mt-5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-1.5"><h2 id="skin-title" className="flex items-center gap-2 text-sm font-bold"><Icon name="palette" size={17} />界面皮肤</h2><p className={`text-sm ${muted}`}>当前：{skins[skin].name}</p></div>
+            {skinPicker()}
+          </section>
+          <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,.48fr)] min-[1200px]:grid-cols-[minmax(0,1fr)_minmax(300px,.48fr)]">
+            <div className="grid min-w-0 content-start gap-5">{captureCard}{inboxCard}</div>
+            <div className="grid min-w-0 content-start gap-5">{focusCard}{overview}</div>
+          </div>
+        </> : <>
+          <h1 className="mb-5 text-3xl font-bold tracking-tight">{nav.find(entry => entry.id === view)?.label}</h1>
+          {view === 'target' ? <div className="grid items-start gap-5 lg:grid-cols-2">{focusCard}{overview}</div> : <div className="grid gap-5">{view === 'inbox' && captureCard}{inboxCard}</div>}
+        </>}
+        <footer className={`mt-6 text-sm ${muted}`}><span className="mr-2 inline-block size-1.5 rounded-full bg-(--accent) align-middle" />当前为本地预览，刷新后恢复默认皮肤和示例数据。</footer>
+      </main>
+    </div>
+    <div role="status" className="sr-only">{status}</div>
+    {skinDialog && <Dialog title="选择界面皮肤" onClose={() => setSkinDialog(false)}>
+      <p className={`mb-4 text-sm ${muted}`}>即时应用到整个工作台，不影响当前内容和专注计时。</p>
+      {skinPicker(true)}
+    </Dialog>}
+    {search && <Dialog title="搜索信息" onClose={() => setSearch(false)}>
+      <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="输入关键词…" aria-label="搜索关键词" className="min-h-11 w-full rounded-xl border border-(--line) bg-(--sub) px-3 text-sm placeholder:text-(--muted)" />
+      <ul className="mt-3 max-h-[42vh] overflow-auto">{match.map(item => <li key={item.id}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm hover:bg-(--sub)" onClick={() => { setSearch(false); setSelected(item.id) }}><Icon name={item.kind} size={17} /><span className="min-w-0 flex-1 break-words">{item.title}</span>{item.archived && <span className={`shrink-0 ${muted}`}>已归档</span>}</button></li>)}</ul>
+      {!match.length && <p className={`mt-3 text-sm ${muted}`}>没有找到匹配的信息。</p>}
+    </Dialog>}
+    {!search && detail && <Dialog title={detail.title} onClose={() => setSelected(null)}>
+      <p className={`mb-4 text-sm ${muted}`}>{kinds[detail.kind].label} · {timeLabel(detail.at)}{detail.archived ? ' · 已归档' : ''}</p>
+      {detail.detail && <p className="mb-5 text-sm leading-7">{detail.detail}</p>}
+      {detail.kind === 'link' && /^https?:\/\/\S+$/i.test(detail.title) && <a className="mb-3 mr-3 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-(--accent) underline" href={detail.title} target="_blank" rel="noreferrer">打开链接</a>}
+      <button className={primary} onClick={() => { toggleArchive(detail); setSelected(null) }}><Icon name={detail.archived ? 'reset' : 'archive'} size={17} />{detail.archived ? '移回收件箱' : '归档'}</button>
+    </Dialog>}
+  </div>
+}
+
+export default App

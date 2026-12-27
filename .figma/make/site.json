@@ -1,0 +1,10 @@
+{
+  "description": "帮助用户以清晰、专注的方式整理和处理信息，减少干扰，让日常工作与学习更轻松地进入心流状态。",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
