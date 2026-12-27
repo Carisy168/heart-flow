@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, FormEvent, ReactNode } from 'react'
+import DotBot, { DotBotComposer, DotBotDetail, initialPackets } from './DotBot'
+import type { Packet } from './DotBot'
 
 const paths = {
   flow: 'M2 8c3 0 3-3 6-3s3 3 6 3 3-3 8-3M2 13c3 0 3-3 6-3s3 3 6 3 3-3 8-3M2 18c3 0 3-3 6-3s3 3 6 3 3-3 8-3',
@@ -21,6 +23,7 @@ const paths = {
   reset: 'M4 11a8 8 0 1 1 2 7M4 5v6h6',
   close: 'm6 6 12 12M6 18 18 6',
   palette: 'M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 1.5-3.3 1 1 0 0 1 .8-1.7h1.2A3.5 3.5 0 0 0 21 12a9 9 0 0 0-9-9Zm-5 9h.01M9 7.5h.01M14 7h.01M17.5 10h.01',
+  dot: 'M14.5 5.5h2a2 2 0 1 1-2-2v2Zm-5 2-4 4m5 4 3-2m-1-3 3-3M3 14a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm11-1a3 3 0 1 0 6 0 3 3 0 1 0-6 0Zm-5 5.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0Z',
 }
 type IconName = keyof typeof paths
 function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -43,6 +46,7 @@ const initial: Item[] = [
   { id: 4, kind: 'note', title: '灵感：为日常留一点空白', detail: '不把日程填满，给新想法留个位置。', at: minutesAgo(1440) },
 ]
 const nav = [
+  { id: 'dot', label: 'DOT-BOT', icon: 'dot' },
   { id: 'home', label: '今日总览', icon: 'home' },
   { id: 'inbox', label: '信息收件箱', icon: 'inbox' },
   { id: 'target', label: '专注空间', icon: 'target' },
@@ -181,7 +185,11 @@ function timeLabel(at: number) {
 }
 
 function App() {
-  const [view, setView] = useState<View>('home')
+  const [view, setView] = useState<View>('dot')
+  const [packets, setPackets] = useState(initialPackets)
+  const [packetId, setPacketId] = useState<number | null>(null)
+  const [compose, setCompose] = useState(false)
+  const [outVersion, setOutVersion] = useState(0)
   const [skin, setSkin] = useState<Skin>('flow')
   const [skinDialog, setSkinDialog] = useState(false)
   const [items, setItems] = useState(initial)
@@ -206,6 +214,8 @@ function App() {
   const listed = (view === 'archive' ? archived : pending).filter(item => filter === 'all' || item.kind === filter)
   const match = items.filter(item => `${item.title} ${item.detail} ${kinds[item.kind].label}`.toLowerCase().includes(query.trim().toLowerCase()))
   const detail = items.find(item => item.id === selected)
+  const packet = packets.find(item => item.id === packetId)
+  const unread = packets.filter(item => item.direction === 'in' && !item.read).length
   const theme = Object.fromEntries(tokenNames.map((name, i) => [`--${name}`, skins[skin].tokens[i]])) as CSSProperties
 
   useEffect(() => {
@@ -213,6 +223,8 @@ function App() {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setSkinDialog(false)
+        setCompose(false)
+        setPacketId(null)
         setSelected(null)
         setQuery('')
         setSearch(true)
@@ -242,6 +254,14 @@ function App() {
   function navigate(next: View) {
     setView(next)
     setFilter('all')
+    if (next !== 'dot') setOutVersion(0)
+  }
+
+  function sendPacket(packet: Packet) {
+    setPackets(value => [packet, ...value])
+    setCompose(false)
+    setOutVersion(value => value + 1)
+    setStatus('已添加到本地发件箱')
   }
   function capture(event: FormEvent) {
     event.preventDefault()
@@ -351,8 +371,11 @@ function App() {
         <span className="grid size-10 place-items-center rounded-[12px] bg-(--action) text-(--action-ink)"><Icon name="flow" size={23} /></span><span><span className="block text-[19px] leading-tight font-bold">心流</span><span className={`block font-display text-xs font-semibold tracking-[.15em] ${muted}`}>FLOWSPACE</span></span>
       </button>
       <p className={`mt-11 hidden px-3 text-sm font-medium md:block ${muted}`}>工作空间</p>
-      <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-4 md:grid-cols-1 md:gap-1.5">
-        {nav.map(entry => <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}><Icon name={entry.icon} size={18} /><span>{entry.label}</span>{entry.id === 'inbox' && pending.length > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{pending.length}</span>}</button>)}
+      <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-3 md:grid-cols-1 md:gap-1.5">
+        {nav.map(entry => {
+          const count = entry.id === 'dot' ? unread : entry.id === 'inbox' ? pending.length : 0
+          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}><Icon name={entry.icon} size={18} /><span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
+        })}
       </nav>
       <div className="mt-auto hidden border-t border-(--line) py-5 md:flex md:items-center md:gap-3"><span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-(--soft) text-sm font-bold text-(--accent)">林</span><div><p className="text-sm font-bold">小林</p><p className={`mt-0.5 text-sm ${muted}`}>个人空间</p></div></div>
     </aside>
@@ -367,7 +390,7 @@ function App() {
         </div>
       </header>
       <main className="mx-auto max-w-[1450px] px-4 pt-6 pb-8 sm:px-7 lg:px-9 lg:pt-8 xl:px-10">
-        {view === 'home' ? <>
+        {view === 'dot' ? <DotBot key={outVersion} packets={packets} onCompose={() => setCompose(true)} onOpen={setPacketId} outVersion={outVersion} /> : view === 'home' ? <>
           <section className="relative isolate flex min-h-[210px] items-center overflow-hidden rounded-(--radius) border border-(--line) bg-[linear-gradient(105deg,var(--hero-start)_6%,var(--hero-end)_100%)] px-6 py-7 sm:px-9 lg:min-h-[224px]">
             <SkinArt skin={skin} />
             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--hero-start)_8%,var(--hero-start)_37%,transparent_95%)] md:bg-[linear-gradient(90deg,var(--hero-start)_8%,var(--hero-start)_34%,transparent_69%)]" />
@@ -389,10 +412,15 @@ function App() {
           <h1 className="mb-5 text-3xl font-bold tracking-tight">{nav.find(entry => entry.id === view)?.label}</h1>
           {view === 'target' ? <div className="grid items-start gap-5 lg:grid-cols-2">{focusCard}{overview}</div> : <div className="grid gap-5">{view === 'inbox' && captureCard}{inboxCard}</div>}
         </>}
-        <footer className={`mt-6 text-sm ${muted}`}><span className="mr-2 inline-block size-1.5 rounded-full bg-(--accent) align-middle" />当前为本地预览，刷新后恢复默认皮肤和示例数据。</footer>
+        <footer className={`mt-6 text-sm ${muted}`}><span className="mr-2 inline-block size-1.5 rounded-full bg-(--accent) align-middle" />{view === 'dot' ? '未连接真实智能体或设备，刷新后恢复示例数据。' : '当前为本地预览，刷新后恢复默认皮肤和示例数据。'}</footer>
       </main>
     </div>
     <div role="status" className="sr-only">{status}</div>
+    {compose && <Dialog title="新建信息交换" onClose={() => setCompose(false)}><DotBotComposer onSend={sendPacket} /></Dialog>}
+    {packet && <Dialog title={packet.title} onClose={() => setPacketId(null)}><DotBotDetail packet={packet} onRead={() => {
+      setPackets(value => value.map(entry => entry.id === packet.id ? { ...entry, read: true } : entry))
+      setStatus(`已读：${packet.title}`)
+    }} /></Dialog>}
     {skinDialog && <Dialog title="选择界面皮肤" onClose={() => setSkinDialog(false)}>
       <p className={`mb-4 text-sm ${muted}`}>即时应用到整个工作台，不影响当前内容和专注计时。</p>
       {skinPicker(true)}

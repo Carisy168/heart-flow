@@ -1,6 +1,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 
+@font-face { font-family: 'Inter:Bold'; src: url('https://static.figma.com/font/Inter_1') format('woff2'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Inter:Medium'; src: url('https://static.figma.com/font/Inter_1') format('woff2'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Inter:Regular'; src: url('https://static.figma.com/font/Inter_1') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto_Sans_SC:Bold'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Noto_Sans_SC:Medium'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Noto_Sans_SC:Regular'; src: url('https://static.figma.com/font/NotoSansSC-VF_2') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+
 @theme {
   --font-display: 'Inter', 'Noto Sans SC', sans-serif;
   --font-sans: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
