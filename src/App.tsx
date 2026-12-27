@@ -57,6 +57,88 @@ type View = typeof nav[number]['id']
 const card = 'rounded-(--radius) border border-(--line) bg-(--panel)'
 const muted = 'text-(--muted)'
 
+const backgrounds = {
+  plain: { label: '纯色', style: {} },
+  dots: { label: '点阵', style: { backgroundImage: 'radial-gradient(color-mix(in srgb, var(--accent) 20%, transparent) 1px, transparent 1px)', backgroundSize: '18px 18px' } },
+  grid: { label: '细网格', style: { backgroundImage: 'linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px)', backgroundSize: '24px 24px' } },
+} as const
+type Background = keyof typeof backgrounds
+type WorkspaceIcon = 'skydive' | 'outline'
+const initialFigma = 'https://www.figma.com/design/ET9ad1ywbrvTweMn55dkJZ/LIVO-DESIGN?node-id=0-1'
+const quietButton = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-(--line) bg-(--panel) px-3 text-sm font-semibold text-(--accent) hover:bg-(--soft)'
+
+function ModuleMark({ name }: { name: 'mail' | 'figma' | 'design' }) {
+  return <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl border border-(--line) bg-(--sub)">
+    {name === 'mail' ? <svg width="21" height="21" viewBox="0 0 24 24" fill="none"><path d="M3 17V6l9 6 9-6v11" stroke="#c83536" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" /><path d="M3 13v5m18-5v5" stroke="#3568ad" strokeWidth="2.1" strokeLinecap="round" /></svg> : name === 'figma' ? <svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 16v4a4 4 0 1 1-4-4Z" fill="#16af83" /><path d="M12 8H8a4 4 0 0 0 0 8h4Z" fill="#a458f0" /><path d="M12 0H8a4 4 0 0 0 0 8h4Z" fill="#ee5044" /><path d="M12 0h4a4 4 0 1 1 0 8h-4Z" fill="#fb7565" /><circle cx="16" cy="12" r="4" fill="#299bea" /></svg> : <Icon name="palette" size={20} />}
+  </span>
+}
+
+function ExtensionCard({ name, title, description, children, action }: { name: 'mail' | 'figma' | 'design'; title: string; description: string; children: ReactNode; action?: ReactNode }) {
+  return <section className={`${card} overflow-hidden`} aria-labelledby={`module-${name}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3 p-4 sm:px-5">
+      <div className="flex min-w-0 items-start gap-3"><ModuleMark name={name} /><div className="min-w-0"><h3 id={`module-${name}`} className="font-bold">{title}</h3><p className={`mt-1 text-sm leading-6 ${muted}`}>{description}</p></div></div>
+      {action}
+    </div>
+    <div className="border-t border-(--line) px-4 py-3.5 sm:px-5">{children}</div>
+  </section>
+}
+
+function WorkspaceMark({ variant }: { variant: WorkspaceIcon }) {
+  return variant === 'skydive' ? <SkydiveIcon size={23} /> : <span className="grid size-[23px] shrink-0 place-items-center rounded-md border border-current"><Icon name="spark" size={14} /></span>
+}
+
+function ExtensionSettings({ mailEnabled, setMailEnabled, figma, setFigma, background, setBackground, workspaceIcon, setWorkspaceIcon }: {
+  mailEnabled: boolean; setMailEnabled: (value: boolean) => void; figma: string; setFigma: (value: string) => void;
+  background: Background; setBackground: (value: Background) => void; workspaceIcon: WorkspaceIcon; setWorkspaceIcon: (value: WorkspaceIcon) => void;
+}) {
+  const [figmaDraft, setFigmaDraft] = useState(figma)
+  const [figmaStatus, setFigmaStatus] = useState('')
+  const [figmaInvalid, setFigmaInvalid] = useState(false)
+
+  function saveFigma(event: FormEvent) {
+    event.preventDefault()
+    try {
+      const url = new URL(figmaDraft.trim())
+      if (url.protocol !== 'https:' || !['www.figma.com', 'figma.com'].includes(url.host) || url.username || url.password || !/^\/(?:design|file|make|board|slides|proto)\/[^/]+/.test(url.pathname)) throw new Error()
+      setFigma(url.href)
+      setFigmaStatus('已更新本次会话的 Figma 快捷入口。')
+      setFigmaInvalid(false)
+    } catch {
+      setFigmaStatus('请输入有效的 Figma 文件链接，例如 https://www.figma.com/design/…')
+      setFigmaInvalid(true)
+    }
+  }
+
+  return <section aria-labelledby="extension-title" className="mt-2 grid gap-3">
+    <div className="mb-1"><h2 id="extension-title" className="text-lg font-bold">拓展模块</h2><p className={`mt-1 text-sm ${muted}`}>配置常用工具与工作台的视觉元素。</p></div>
+    <ExtensionCard name="mail" title="Google Mail" description="管理 Gmail 子模块的启用状态。" action={
+      <button type="button" role="switch" aria-checked={mailEnabled} aria-label="启用 Google Mail 子模块" className={`flex min-h-11 items-center gap-2 rounded-lg px-1.5 text-sm font-medium ${muted}`} onClick={() => setMailEnabled(!mailEnabled)}>
+        {mailEnabled ? '开启' : '关闭'}<span aria-hidden="true" className={`relative h-6 w-11 rounded-full ${mailEnabled ? 'bg-[#265ab0]' : 'bg-[#6f7786]'}`}><span className={`absolute top-1 size-4 rounded-full bg-white transition-[left] ${mailEnabled ? 'left-6' : 'left-1'}`} /></span>
+      </button>
+    }>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="rounded-full bg-(--soft) px-2.5 py-1 text-xs font-semibold text-(--accent)">未连接</span><p className={`text-sm ${muted}`}>{mailEnabled ? '模块已开启，尚未接入 Google 授权。' : '模块已关闭，不会读取邮件。'}</p></div>
+      <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-semibold text-(--accent)"><Icon name="chevron" size={15} />查看连接说明</summary><p className={`pb-2 text-sm leading-6 ${muted}`}>当前版本仅提供界面预览。连接账号需要另行接入 Google OAuth 授权；开启开关不会发起授权，也不会读取或发送邮件。</p></details>
+    </ExtensionCard>
+    <ExtensionCard name="figma" title="Figma" description="设置常用设计文件的快捷入口，不读取文件内容。" action={<a href={figma} target="_blank" rel="noopener noreferrer" className={quietButton}>打开文件 <Icon name="arrow" size={15} /></a>}>
+      <form onSubmit={saveFigma}>
+        <label htmlFor="figma-url" className="text-sm font-semibold">设计文件链接</label>
+        <div className="mt-2 flex flex-wrap gap-2 sm:flex-nowrap"><input id="figma-url" type="url" required value={figmaDraft} onChange={event => { setFigmaDraft(event.target.value); setFigmaStatus(''); setFigmaInvalid(false) }} aria-invalid={figmaInvalid} aria-describedby={figmaStatus ? 'figma-link-status' : undefined} className="min-h-11 w-full min-w-0 rounded-lg border border-(--line) bg-(--sub) px-3 text-sm" placeholder="https://www.figma.com/design/…" /><button type="submit" className={`${quietButton} shrink-0`}>应用链接</button></div>
+        {figmaStatus && <p id="figma-link-status" role={figmaInvalid ? 'alert' : 'status'} className={`mt-2 text-sm ${muted}`}>{figmaStatus}</p>}
+      </form>
+    </ExtensionCard>
+    <ExtensionCard name="design" title="背景与图标设计" description="在当前皮肤上叠加背景纹样，替换侧栏里的 DOT-BOT 图标。">
+      <div className="grid gap-4 min-[680px]:grid-cols-[1.15fr_1fr]">
+        <div><p id="background-options" className="mb-2 text-sm font-semibold">工作台背景</p><div role="group" aria-labelledby="background-options" className="flex flex-wrap gap-2">
+          {(Object.keys(backgrounds) as Background[]).map(key => <button key={key} type="button" aria-pressed={background === key} onClick={() => setBackground(key)} className={`flex min-h-11 items-center gap-2 rounded-lg border px-2 text-sm ${background === key ? 'border-(--accent) bg-(--soft) font-semibold' : 'border-(--line) hover:bg-(--soft)'}`}><span aria-hidden="true" className="size-6 rounded border border-(--line) bg-(--canvas)" style={backgrounds[key].style} />{backgrounds[key].label}</button>)}
+        </div></div>
+        <div><p id="icon-options" className="mb-2 text-sm font-semibold">DOT-BOT 图标</p><div role="group" aria-labelledby="icon-options" className="flex flex-wrap gap-2">
+          {([{ key: 'skydive', name: 'Skydive' }, { key: 'outline', name: '线框' }] as const).map(option => <button key={option.key} type="button" aria-pressed={workspaceIcon === option.key} onClick={() => setWorkspaceIcon(option.key)} className={`flex min-h-11 items-center gap-2 rounded-lg border px-2 text-sm ${workspaceIcon === option.key ? 'border-(--accent) bg-(--soft) font-semibold' : 'border-(--line) hover:bg-(--soft)'}`}><WorkspaceMark variant={option.key} />{option.name}</button>)}
+        </div></div>
+      </div>
+    </ExtensionCard>
+  </section>
+}
+
 const skins = {
   flow: {
     name: '心流紫', motif: '丝线 · 柔光', color: '#ae8ce7',
@@ -188,6 +270,10 @@ function timeLabel(at: number) {
 function App() {
   const [view, setView] = useState<View>('dot')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mailEnabled, setMailEnabled] = useState(false)
+  const [figmaLink, setFigmaLink] = useState(initialFigma)
+  const [background, setBackground] = useState<Background>('plain')
+  const [workspaceIcon, setWorkspaceIcon] = useState<WorkspaceIcon>('skydive')
   const [packets, setPackets] = useState(initialPackets)
   const [packetId, setPacketId] = useState<number | null>(null)
   const [compose, setCompose] = useState(false)
@@ -389,12 +475,12 @@ function App() {
       <nav aria-label="工作空间" className="mt-3 grid grid-cols-2 gap-1 pb-3 min-[430px]:grid-cols-3 md:grid-cols-1 md:gap-1.5">
         {nav.map(entry => {
           const count = entry.id === 'dot' ? unread : entry.id === 'inbox' ? pending.length : 0
-          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={!settingsOpen && view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${!settingsOpen && view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}>{entry.id === 'dot' ? <SkydiveIcon size={23} /> : <Icon name={entry.icon} size={18} />}<span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
+          return <button key={entry.id} onClick={() => navigate(entry.id)} aria-current={!settingsOpen && view === entry.id ? 'page' : undefined} className={`flex min-h-11 min-w-0 items-center gap-2 rounded-[10px] px-2 text-left text-sm whitespace-nowrap md:gap-3 md:px-3 ${!settingsOpen && view === entry.id ? 'bg-(--soft) font-bold text-(--accent)' : `${muted} font-medium hover:bg-(--sub)`}`}>{entry.id === 'dot' ? <WorkspaceMark variant={workspaceIcon} /> : <Icon name={entry.icon} size={18} />}<span>{entry.label}</span>{count > 0 && <span className="ml-auto hidden rounded-md bg-(--soft) px-1.5 py-0.5 font-display text-xs text-(--accent) md:inline">{count}</span>}</button>
         })}
       </nav>
       <div className="mt-auto hidden border-t border-(--line) py-5 md:flex md:items-center md:gap-3"><span className="ml-1 grid size-9 shrink-0 place-items-center rounded-full bg-(--soft) text-sm font-bold text-(--accent)">林</span><div><p className="text-sm font-bold">小林</p><p className={`mt-0.5 text-sm ${muted}`}>个人空间</p></div></div>
     </aside>
-    <div className="min-w-0">
+    <div className="min-w-0" style={backgrounds[background].style}>
       <header className="border-b border-(--line) bg-(--chrome)">
         <div className="mx-auto flex min-h-[70px] max-w-[1450px] items-center justify-between gap-3 px-4 sm:px-7 lg:px-9 xl:px-10">
           <div className={`flex min-w-0 items-center gap-2 text-sm ${muted}`}><span className="hidden lg:inline">工作空间</span><span className="hidden lg:inline"><Icon name="chevron" size={14} /></span><span className="font-semibold text-(--ink)">{settingsOpen ? '设置' : viewLabel}</span></div>
@@ -410,7 +496,7 @@ function App() {
           <button type="button" onClick={closeSettings} className="mb-4 -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-(--muted) hover:bg-(--soft) hover:text-(--accent)"><span className="rotate-180"><Icon name="arrow" size={17} /></span>返回{viewLabel}</button>
           <div className="mb-7 flex items-center gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-[14px] bg-(--soft) text-(--accent)"><Icon name="settings" size={24} /></span>
-            <div><h1 ref={settingsTitle} tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight">设置</h1><p className={`mt-1.5 text-sm leading-6 ${muted}`}>调整工作台外观，了解当前预览环境。</p></div>
+            <div><h1 ref={settingsTitle} tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight">设置</h1><p className={`mt-1.5 text-sm leading-6 ${muted}`}>调整工作台外观，配置拓展模块。</p></div>
           </div>
           <div className="grid gap-4">
             <section className={`${card} p-4 sm:p-6`} aria-labelledby="settings-appearance">
@@ -420,6 +506,7 @@ function App() {
               </div>
               {skinPicker('settings')}
             </section>
+            <ExtensionSettings mailEnabled={mailEnabled} setMailEnabled={setMailEnabled} figma={figmaLink} setFigma={setFigmaLink} background={background} setBackground={setBackground} workspaceIcon={workspaceIcon} setWorkspaceIcon={setWorkspaceIcon} />
             <section className={`${card} flex items-start gap-3 p-4 sm:p-6`} aria-labelledby="settings-preview">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-(--soft) text-(--accent)"><Icon name="info" size={18} /></span>
               <div className="min-w-0"><h2 id="settings-preview" className="font-bold">本地预览</h2><p className={`mt-1.5 text-sm leading-6 ${muted}`}>设置仅在本次打开时生效。刷新后恢复默认外观与示例数据。DOT-BOT 未连接真实智能体或设备。</p></div>
